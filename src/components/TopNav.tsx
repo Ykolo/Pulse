@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import type { Lang, Strings } from '@/lib/i18n'
 import type { Tab } from '@/lib/store'
+import { useSession, signOut } from '@/lib/auth-client'
 import { Icons } from './icons'
 import { LangSwitch } from './LangSwitch'
 
@@ -54,6 +56,114 @@ function SearchTrigger({ t, onClick, compact = false }: SearchTriggerProps) {
         </span>
       )}
     </button>
+  )
+}
+
+function UserAvatar({ name, image }: { name?: string | null; image?: string | null }) {
+  if (image) {
+    return (
+      <img
+        src={image}
+        alt={name ?? 'User'}
+        className="w-7 h-7 rounded-full object-cover border border-line"
+      />
+    )
+  }
+  const initials = (name ?? '?').slice(0, 2).toUpperCase()
+  return (
+    <span className="w-7 h-7 rounded-full bg-[#1f1f1f] border border-line flex items-center justify-center text-[11px] font-semibold text-fg">
+      {initials}
+    </span>
+  )
+}
+
+function UserMenu({ openLogin }: { openLogin: () => void }) {
+  const { data: session, isPending } = useSession()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (isPending) {
+    return <div className="w-9 h-9 rounded-md bg-ink-900 border border-line animate-pulse" />
+  }
+
+  if (!session) {
+    return (
+      <button
+        onClick={openLogin}
+        className="spring h-9 px-5 rounded-md bg-fg text-ink-950 text-[13px] font-medium hover:bg-white"
+      >
+        Sign in
+      </button>
+    )
+  }
+
+  const user = session.user
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="spring flex items-center gap-2 h-9 px-2 rounded-md border border-line bg-ink-900 hover:border-line-strong"
+      >
+        <UserAvatar name={user.name} image={user.image} />
+        <span className="hidden lg:block text-[12.5px] text-fg-dim max-w-[120px] truncate">
+          {user.name ?? user.email}
+        </span>
+        {Icons.chevronDown({ width: 10, height: 10, className: 'text-fg-faint hidden lg:block' })}
+      </button>
+
+      {open && (
+        <div
+          className="absolute right-0 top-[calc(100%+6px)] z-50 w-[220px] rounded-lg border border-line bg-ink-900 panel-in overflow-hidden"
+          style={{ boxShadow: '0 20px 50px -16px rgba(0,0,0,.6)' }}
+        >
+          {/* User info header */}
+          <div className="px-3 py-3 border-b border-line">
+            <div className="flex items-center gap-2.5">
+              <UserAvatar name={user.name} image={user.image} />
+              <div className="min-w-0">
+                {user.name && (
+                  <div className="text-[13px] font-medium text-fg truncate">{user.name}</div>
+                )}
+                <div className="text-[11px] text-fg-faint truncate">{user.email}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="p-1">
+            <button
+              onClick={async () => {
+                setOpen(false)
+                await signOut({ fetchOptions: { onSuccess: () => window.location.reload() } })
+              }}
+              className="spring w-full flex items-center gap-2.5 px-2.5 h-9 rounded-md text-left text-[13px] text-fg hover:bg-[#101010]"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-fg-dim">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -119,12 +229,7 @@ export function TopNav({ t, lang, setLang, tab, setTab, bookmarkCount, openLogin
           <div className="hidden lg:block">
             <LangSwitch lang={lang} setLang={setLang} />
           </div>
-          <button
-            onClick={openLogin}
-            className="spring h-9 px-5 rounded-md bg-fg text-ink-950 text-[13px] font-medium hover:bg-white"
-          >
-            {t.login}
-          </button>
+          <UserMenu openLogin={openLogin} />
         </div>
       </div>
     </header>
