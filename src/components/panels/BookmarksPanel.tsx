@@ -14,9 +14,10 @@ interface BookmarksPanelProps {
   lang: Lang
   bookmarks: Set<string>
   toggleBookmark: (id: string) => void
+  onCardClick: (id: string) => void
 }
 
-export function BookmarksPanel({ lang, bookmarks, toggleBookmark }: BookmarksPanelProps) {
+export function BookmarksPanel({ lang, bookmarks, toggleBookmark, onCardClick }: BookmarksPanelProps) {
   const t = STR[lang]
   const trpc = useTRPC()
   const { data } = useQuery(trpc.project.list.queryOptions({ limit: 50 }))
@@ -49,6 +50,7 @@ export function BookmarksPanel({ lang, bookmarks, toggleBookmark }: BookmarksPan
             lang={lang}
             isBookmarked
             onBookmark={() => toggleBookmark(r.id)}
+            onCardClick={() => onCardClick(r.id)}
           />
         </FadeUp>
       ))}

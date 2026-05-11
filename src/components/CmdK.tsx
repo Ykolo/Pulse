@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type { Lang, Strings } from '@/lib/i18n'
 import type { Tab } from '@/lib/store'
-import { LANG_DOT, REPOS } from '@/lib/data'
+import { LANG_DOT } from '@/lib/data'
+import { useTRPC } from '@/lib/trpc/client'
 import { Icons } from './icons'
 import { Dot } from './ui/Dot'
 
@@ -14,6 +16,7 @@ interface CmdKProps {
   lang: Lang
   setTab: (t: Tab) => void
   setLang: (l: Lang) => void
+  onSelectProject: (id: string) => void
 }
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
@@ -52,43 +55,60 @@ function CmdRow({ active, onClick, onMouseEnter, icon, label, sub, right }: CmdR
   )
 }
 
-export function CmdK({ open, onClose, t, lang, setTab, setLang }: CmdKProps) {
+export function CmdK({ open, onClose, t, lang, setTab, setLang, onSelectProject }: CmdKProps) {
   const [q, setQ] = useState('')
+  const [debouncedQ, setDebouncedQ] = useState('')
   const [hi, setHi] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const trpc = useTRPC()
 
   useEffect(() => {
-    if (open) {
-      setQ('')
-      setHi(0)
-      setTimeout(() => inputRef.current?.focus(), 30)
-    }
+    if (open) { setQ(''); setDebouncedQ(''); setHi(0); setTimeout(() => inputRef.current?.focus(), 30) }
   }, [open])
+
+  // Debounce search input
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQ(q.trim()), 200)
+    return () => clearTimeout(id)
+  }, [q])
+
+  // Fetch search results from DB
+  const { data: searchResults } = useQuery({
+    ...trpc.project.search.queryOptions({ q: debouncedQ, limit: 8 }),
+    enabled: debouncedQ.length > 0,
+  })
+
+  // Fetch default list when no query
+  const { data: listData } = useQuery({
+    ...trpc.project.list.queryOptions({ limit: 4 }),
+    enabled: debouncedQ.length === 0,
+  })
 
   const commands = useMemo(() => [
     { id: 'go-trending',  label: t.nav_trending,  hint: 'Go to', icon: Icons.trending({ width: 14, height: 14 }), run: () => setTab('trending') },
     { id: 'go-bookmarks', label: t.nav_bookmarks, hint: 'Go to', icon: Icons.bookmark({ width: 14, height: 14 }), run: () => setTab('bookmarks') },
-    { id: 'go-discover',  label: t.nav_discover,  hint: 'Go to', icon: Icons.compass({ width: 14, height: 14 }),  run: () => setTab('discover') },
+    { id: 'go-discover',  label: t.nav_discover,  hint: 'Go to', icon: Icons.compass({ width: 14, height: 14 }), run: () => setTab('discover') },
     { id: 'lang-fr', label: 'Français (FR)', hint: 'Language', icon: Icons.layers({ width: 14, height: 14 }), run: () => setLang('FR') },
     { id: 'lang-zh', label: '中文 (ZH)',     hint: 'Language', icon: Icons.layers({ width: 14, height: 14 }), run: () => setLang('ZH') },
   ], [t, setTab, setLang])
 
-  const repoCmds = REPOS.map((r) => ({
-    kind: 'repo',
+  const ql = debouncedQ.toLowerCase()
+
+  const dbRepos = debouncedQ.length > 0
+    ? (searchResults ?? [])
+    : (listData?.projects ?? [])
+
+  const repoCmds = dbRepos.map((r) => ({
     id: r.id,
-    label: r.name,
-    desc: (r.desc as Record<string, string>)[lang] ?? r.desc.EN,
-    lang: r.lang,
-    score: r.score,
-    run: () => {},
+    label: r.fullName,
+    desc: r.description ?? '',
+    lang: r.language ?? '',
+    score: r.statsScore,
+    run: () => { onSelectProject(r.id); setTab('trending') },
   }))
 
-  const ql = q.trim().toLowerCase()
-  const filteredRepos = ql
-    ? repoCmds.filter((r) => r.label.toLowerCase().includes(ql) || r.desc.toLowerCase().includes(ql) || r.lang.toLowerCase().includes(ql)).slice(0, 8)
-    : repoCmds.slice(0, 4)
   const filteredCmds = ql ? commands.filter((c) => c.label.toLowerCase().includes(ql)) : commands
-  const flat = [...filteredCmds, ...filteredRepos]
+  const flat = [...filteredCmds, ...repoCmds]
 
   useEffect(() => {
     if (!open) return
@@ -144,9 +164,9 @@ export function CmdK({ open, onClose, t, lang, setTab, setLang }: CmdKProps) {
               ))}
             </Group>
           )}
-          {filteredRepos.length > 0 && (
+          {repoCmds.length > 0 && (
             <Group label="Repositories">
-              {filteredRepos.map((r, i) => {
+              {repoCmds.map((r, i) => {
                 const idx = filteredCmds.length + i
                 return (
                   <CmdRow

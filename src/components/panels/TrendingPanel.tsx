@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { Lang } from '@/lib/i18n'
 import { STR } from '@/lib/i18n'
 import { REPOS, SPAN } from '@/lib/data'
+import type { Range, Filter } from '@/lib/store'
 import { projectToRepo } from '@/lib/mapper'
 import { useTRPC } from '@/lib/trpc/client'
 import { FadeUp } from '../ui/FadeUp'
@@ -13,15 +14,18 @@ import { DigestCard } from '../DigestCard'
 
 interface TrendingPanelProps {
   lang: Lang
+  range: Range
+  filter: Filter
   bookmarks: Set<string>
   toggleBookmark: (id: string) => void
+  onCardClick: (id: string) => void
 }
 
-export function TrendingPanel({ lang, bookmarks, toggleBookmark }: TrendingPanelProps) {
+export function TrendingPanel({ lang, range, filter, bookmarks, toggleBookmark, onCardClick }: TrendingPanelProps) {
   const t = STR[lang]
   const trpc = useTRPC()
   const { data, isLoading } = useQuery(
-    trpc.project.list.queryOptions({ limit: 20 })
+    trpc.project.list.queryOptions({ limit: 20, range, filter })
   )
 
   if (isLoading) return <SkeletonGrid />
@@ -41,6 +45,7 @@ export function TrendingPanel({ lang, bookmarks, toggleBookmark }: TrendingPanel
             lang={lang}
             isBookmarked={bookmarks.has(r.id)}
             onBookmark={() => toggleBookmark(r.id)}
+            onCardClick={() => onCardClick(r.id)}
           />
         </FadeUp>
       ))}

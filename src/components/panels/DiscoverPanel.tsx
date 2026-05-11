@@ -14,9 +14,10 @@ interface DiscoverPanelProps {
   lang: Lang
   bookmarks: Set<string>
   toggleBookmark: (id: string) => void
+  onCardClick: (id: string) => void
 }
 
-export function DiscoverPanel({ lang, bookmarks, toggleBookmark }: DiscoverPanelProps) {
+export function DiscoverPanel({ lang, bookmarks, toggleBookmark, onCardClick }: DiscoverPanelProps) {
   const trpc = useTRPC()
   const { data } = useQuery(trpc.project.list.queryOptions({ limit: 50 }))
 
@@ -60,6 +61,7 @@ export function DiscoverPanel({ lang, bookmarks, toggleBookmark }: DiscoverPanel
             lang={lang}
             isBookmarked={bookmarks.has(r.id)}
             onBookmark={() => toggleBookmark(r.id)}
+            onCardClick={() => onCardClick(r.id)}
           />
         </FadeUp>
       ))}

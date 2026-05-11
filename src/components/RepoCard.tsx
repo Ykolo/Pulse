@@ -14,16 +14,20 @@ interface RepoCardProps {
   lang: Lang
   isBookmarked: boolean
   onBookmark: () => void
+  onCardClick?: () => void
   className?: string
 }
 
-export function RepoCard({ repo, lang, isBookmarked, onBookmark, className = '' }: RepoCardProps) {
+export function RepoCard({ repo, lang, isBookmarked, onBookmark, onCardClick, className = '' }: RepoCardProps) {
   const desc = (repo.desc as Record<string, string>)[lang] ?? repo.desc.EN
   const t = STR[lang]
   const [owner, name] = repo.name.split('/')
 
   return (
-    <div className={`card relative rounded-xl border border-line bg-ink-900 p-5 flex flex-col gap-4 h-full ${className}`}>
+    <div
+      onClick={onCardClick}
+      className={`card relative rounded-xl border border-line bg-ink-900 p-5 flex flex-col gap-4 h-full ${onCardClick ? 'cursor-pointer' : ''} ${className}`}
+    >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div

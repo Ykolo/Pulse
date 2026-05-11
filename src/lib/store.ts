@@ -14,6 +14,7 @@ interface PulseStore {
   bookmarks: Set<string>
   loginOpen: boolean
   cmdkOpen: boolean
+  selectedProjectId: string | null
   setLang: (lang: Lang) => void
   setTab: (tab: Tab) => void
   setRange: (range: Range) => void
@@ -21,6 +22,7 @@ interface PulseStore {
   toggleBookmark: (id: string) => void
   setLoginOpen: (open: boolean) => void
   setCmdkOpen: (open: boolean) => void
+  setSelectedProject: (id: string | null) => void
 }
 
 interface PersistedState {
@@ -38,6 +40,7 @@ export const usePulseStore = create<PulseStore>()(
       bookmarks: new Set<string>(),
       loginOpen: false,
       cmdkOpen: false,
+      selectedProjectId: null,
       setLang: (lang) => set({ lang }),
       setTab: (tab) => set({ tab }),
       setRange: (range) => set({ range }),
@@ -51,11 +54,11 @@ export const usePulseStore = create<PulseStore>()(
         }),
       setLoginOpen: (loginOpen) => set({ loginOpen }),
       setCmdkOpen: (cmdkOpen) => set({ cmdkOpen }),
+      setSelectedProject: (selectedProjectId) => set({ selectedProjectId }),
     }),
     {
       name: 'pulse-store',
       storage: createJSONStorage(() => localStorage),
-      // Only persist lang and bookmarks — UI state is transient
       partialize: (state) => ({
         lang: state.lang,
         bookmarks: [...state.bookmarks],
